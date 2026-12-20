@@ -7,7 +7,9 @@ import type {
   FlatmateCandidate,
   MatchRecord,
   MeetChecklistState,
+  PaymentRecord,
   ReportRecord,
+  SubscriptionInfo,
   SwipeAction,
   UserPreferences,
   UserProfile,
@@ -647,5 +649,29 @@ export const devDataService = {
       updatedAt: new Date().toISOString(),
     };
     writeDb(db);
+  },
+
+  async activateProSubscription(
+    uid: string,
+    subscription: SubscriptionInfo,
+    payment: PaymentRecord
+  ): Promise<UserProfile> {
+    const db = readDb();
+    const user = db.users[uid];
+    if (!user) throw new Error('User not found.');
+    const updated: UserProfile = {
+      ...user,
+      subscription,
+      updatedAt: new Date().toISOString(),
+    };
+    db.users[uid] = updated;
+    db.payments = [payment, ...(db.payments || [])];
+    writeDb(db);
+    return updated;
+  },
+
+  async getUserPayments(uid: string): Promise<PaymentRecord[]> {
+    const db = readDb();
+    return (db.payments || []).filter((p) => p.userId === uid);
   },
 };

@@ -16,6 +16,34 @@ export type LeaseDuration = '3 months' | '6 months' | '11 months' | '12+ months'
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 export type VerificationDocType = 'Aadhaar / National ID' | 'Passport' | 'Driver License' | 'Work / University ID';
 
+export type SubscriptionPlan = 'free' | 'pro';
+
+export interface SubscriptionInfo {
+  plan: SubscriptionPlan;
+  status: 'active' | 'expired' | 'none';
+  priceInr: number;
+  provider?: 'razorpay' | 'dev_test';
+  lastPaymentId?: string;
+  lastOrderId?: string;
+  startedAt?: string;
+  expiresAt?: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  amountInr: number;
+  currency: 'INR';
+  plan: 'pro';
+  provider: 'razorpay' | 'dev_test';
+  orderId: string;
+  paymentId: string;
+  status: 'paid' | 'failed';
+  createdAt: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -32,6 +60,7 @@ export interface UserProfile {
   isActive: boolean;
   isSuspended?: boolean;
   verificationStatus: VerificationStatus;
+  subscription?: SubscriptionInfo;
   privacySettings: {
     showOnlineStatus: boolean;
     showExactBudget: boolean;

@@ -31,7 +31,9 @@ import type {
   FlatmateCandidate,
   MatchRecord,
   MeetChecklistState,
+  PaymentRecord,
   ReportRecord,
+  SubscriptionInfo,
   SwipeAction,
   UserPreferences,
   UserProfile,
@@ -600,5 +602,33 @@ export const firebaseService = {
       isActive: user.isSuspended ? true : false,
       updatedAt: new Date().toISOString(),
     });
+  },
+
+  async activateProSubscription(
+    uid: string,
+    subscription: SubscriptionInfo,
+    payment: PaymentRecord
+  ): Promise<UserProfile> {
+    const { db: fbDb } = assertFirebase();
+    const userRef = doc(fbDb, 'users', uid);
+    await setDoc(
+      userRef,
+      {
+        subscription,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+    await setDoc(doc(fbDb, 'payments', payment.id), payment);
+    const snap = await getDoc(userRef);
+    return snap.data() as UserProfile;
+  },
+
+  async getUserPayments(uid: string): Promise<PaymentRecord[]> {
+    const { db: fbDb } = assertFirebase();
+    const snap = await getDocs(query(collection(fbDb, 'payments'), where('userId', '==', uid)));
+    return snap.docs
+      .map((d) => d.data() as PaymentRecord)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
 };

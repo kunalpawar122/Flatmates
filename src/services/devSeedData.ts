@@ -1,6 +1,7 @@
 import type {
   ChatMessage,
   MatchRecord,
+  PaymentRecord,
   ReportRecord,
   SwipeAction,
   UserPreferences,
@@ -19,6 +20,7 @@ export interface DevDatabaseState {
   messages: ChatMessage[];
   verifications: VerificationRequest[];
   reports: ReportRecord[];
+  payments: PaymentRecord[];
   blocks: { id: string; blockerId: string; blockedUserId: string; createdAt: string }[];
   meetChecklists: Record<
     string,
@@ -527,6 +529,7 @@ export function createInitialDevDatabase(): DevDatabaseState {
     messages,
     verifications,
     reports,
+    payments: [],
     blocks: [],
     meetChecklists: {},
   };

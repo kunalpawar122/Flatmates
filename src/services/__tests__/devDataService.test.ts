@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { devDataService, resetDevDatabase } from '../devDataService';
 import { calculateMatchAnalysis } from '../matchingService';
+import { getSubscriptionDaysRemaining, hasActiveProSubscription } from '../../utils/subscription';
 
 // Lightweight localStorage & window polyfill for Node vitest environment
 const store = new Map<string, string>();
@@ -94,6 +95,48 @@ describe('devDataService end-to-end flatmate workflows', () => {
 
     const candidates = await devDataService.listDiscoverableCandidates(alex.id);
     expect(candidates.some((c) => c.user.id === 'dev_meera')).toBe(false);
+  });
+
+  it('activates ₹200 Pro subscription and records payment receipt', async () => {
+    const alex = await devDataService.signInWithDevQuickAccount('alex@roommate.app');
+    expect(hasActiveProSubscription(alex)).toBe(false);
+
+    const now = Date.now();
+    const expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const updated = await devDataService.activateProSubscription(
+      alex.id,
+      {
+        plan: 'pro',
+        status: 'active',
+        priceInr: 200,
+        provider: 'razorpay',
+        lastOrderId: 'order_123',
+        lastPaymentId: 'pay_123',
+        startedAt: new Date(now).toISOString(),
+        expiresAt,
+      },
+      {
+        id: 'pay_123',
+        userId: alex.id,
+        userName: alex.name,
+        userEmail: alex.email,
+        amountInr: 200,
+        currency: 'INR',
+        plan: 'pro',
+        provider: 'razorpay',
+        orderId: 'order_123',
+        paymentId: 'pay_123',
+        status: 'paid',
+        createdAt: new Date(now).toISOString(),
+      }
+    );
+
+    expect(hasActiveProSubscription(updated)).toBe(true);
+    expect(getSubscriptionDaysRemaining(updated)).toBe(30);
+
+    const payments = await devDataService.getUserPayments(alex.id);
+    expect(payments).toHaveLength(1);
+    expect(payments[0].amountInr).toBe(200);
   });
 });
 

@@ -15,6 +15,7 @@ import {
 import { AppLayout } from '../layouts/AppLayout';
 import { VerificationBadge } from '../components/ui/VerificationBadge';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { UpgradeModal } from '../components/UpgradeModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { dataService } from '../services/dataService';
@@ -25,6 +26,7 @@ import {
   formatRelativeTime,
   isUserOnline,
 } from '../utils/formatters';
+import { hasActiveProSubscription } from '../utils/subscription';
 import type {
   ChatMessage,
   FlatmateCandidate,
@@ -64,6 +66,9 @@ export function ChatsPage() {
   const [reportReason, setReportReason] = useState('Inappropriate messages');
   const [reportDetails, setReportDetails] = useState('');
   const [blockModalOpen, setBlockModalOpen] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+
+  const isPro = hasActiveProSubscription(user);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -132,6 +137,10 @@ export function ChatsPage() {
   const handleSend = async (e?: React.FormEvent, preset?: string) => {
     e?.preventDefault();
     if (!user || !activeMatchId) return;
+    if (!hasActiveProSubscription(user)) {
+      setUpgradeModalOpen(true);
+      return;
+    }
     const text = (preset ?? draft).trim();
     if (!text) return;
     setSending(true);
@@ -403,26 +412,44 @@ export function ChatsPage() {
             </div>
 
             {/* Composer */}
-            <form
-              onSubmit={(e) => handleSend(e)}
-              className="border-t border-[#EBD0C8] bg-[#FFFBF2] p-3 sm:p-4 flex items-center gap-2.5"
-            >
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Message ${activeConv.other.user.name.split(' ')[0]} about rent, flat tours, or habits...`}
-                className="flex-1 rounded-2xl border border-[#EBD0C8] bg-[#FFF4DE] px-4 py-3 text-sm text-[#1F1718] placeholder-[#6E5A5C]/60 focus:border-[#B8325D] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={sending || !draft.trim()}
-                aria-label="Send message"
-                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F1718] text-[#FFF4DE] hover:bg-[#332729] disabled:opacity-40 transition"
+            {isPro ? (
+              <form
+                onSubmit={(e) => handleSend(e)}
+                className="border-t border-[#EBD0C8] bg-[#FFFBF2] p-3 sm:p-4 flex items-center gap-2.5"
               >
-                <Send className="h-4.5 w-4.5" />
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={`Message ${activeConv.other.user.name.split(' ')[0]} about rent, flat tours, or habits...`}
+                  className="flex-1 rounded-2xl border border-[#EBD0C8] bg-[#FFF4DE] px-4 py-3 text-sm text-[#1F1718] placeholder-[#6E5A5C]/60 focus:border-[#B8325D] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !draft.trim()}
+                  aria-label="Send message"
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F1718] text-[#FFF4DE] hover:bg-[#332729] disabled:opacity-40 transition"
+                >
+                  <Send className="h-4.5 w-4.5" />
+                </button>
+              </form>
+            ) : (
+              <div className="border-t border-[#EBD0C8] bg-[#FFE8C4]/75 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-[#1F1718]">
+                  <p className="font-bold">Unlock Real-Time Messaging — ₹200 / 30 days</p>
+                  <p className="text-[#6E5A5C]">
+                    Upgrade to ROOMMATE Pro to chat with {activeConv.other.user.name.split(' ')[0]} and send Likes.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUpgradeModalOpen(true)}
+                  className="shrink-0 rounded-2xl bg-[#1F1718] px-4 py-2.5 text-xs font-bold text-[#FFF4DE] hover:bg-[#332729]"
+                >
+                  Upgrade for ₹200
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="hidden md:flex flex-1 items-center justify-center bg-[#FFF4DE]/65 p-8 text-center">
@@ -578,6 +605,12 @@ export function ChatsPage() {
         danger
         onConfirm={handleConfirmBlock}
         onClose={() => setBlockModalOpen(false)}
+      />
+
+      <UpgradeModal
+        open={upgradeModalOpen}
+        reason="Real-time messaging is part of ROOMMATE Pro (₹200 / 30 days)."
+        onClose={() => setUpgradeModalOpen(false)}
       />
     </AppLayout>
   );

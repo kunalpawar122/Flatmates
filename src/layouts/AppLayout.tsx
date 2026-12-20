@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Compass,
+  Crown,
   Heart,
   Home,
   LogOut,
@@ -15,6 +16,7 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 import { VerificationBadge } from '../components/ui/VerificationBadge';
 import { DevModeBanner } from '../components/DevModeBanner';
 import { dataService } from '../services/dataService';
+import { hasActiveProSubscription } from '../utils/subscription';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useAuth();
@@ -121,6 +123,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               Trust & Safety
             </NavLink>
 
+            <NavLink
+              to="/pricing"
+              className={({ isActive }) =>
+                `flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-medium transition-all ${
+                  isActive
+                    ? 'bg-[#FFCED8] text-[#1F1718] font-bold border border-[#EFA8B8]'
+                    : 'text-[#6E5A5C] hover:bg-[#FFDDDD]/55 hover:text-[#1F1718]'
+                }`
+              }
+            >
+              <span className="flex items-center gap-3">
+                <Crown className="h-4.5 w-4.5 text-[#B8325D]" />
+                {hasActiveProSubscription(user) ? 'Pro Plan' : 'Upgrade (₹200)'}
+              </span>
+              {!hasActiveProSubscription(user) && (
+                <span className="rounded-full bg-[#1F1718] px-2 py-0.5 text-[10px] font-bold text-[#FFF4DE]">
+                  PRO
+                </span>
+              )}
+            </NavLink>
+
             {user?.role === 'admin' && (
               <NavLink
                 to="/admin"
@@ -174,6 +197,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <header className="sticky top-0 z-30 flex md:hidden items-center justify-between border-b border-[#EBD0C8] bg-[#FFF4DE]/90 px-4 py-3 backdrop-blur-xl">
             <BrandLogo to="/dashboard" size="sm" />
             <div className="flex items-center gap-2">
+              <NavLink
+                to="/pricing"
+                className="rounded-xl border border-[#EFA8B8] bg-[#FFCED8] px-2.5 py-1.5 text-[11px] font-bold text-[#1F1718]"
+              >
+                {hasActiveProSubscription(user) ? 'PRO' : '₹200 Pro'}
+              </NavLink>
               <NavLink
                 to="/safety"
                 className="rounded-xl border border-[#EBD0C8] bg-[#FFFBF2] p-2 text-[#6E5A5C] hover:text-[#B8325D]"

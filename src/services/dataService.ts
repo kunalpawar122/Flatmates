@@ -6,7 +6,9 @@ import type {
   FlatmateCandidate,
   MatchRecord,
   MeetChecklistState,
+  PaymentRecord,
   ReportRecord,
+  SubscriptionInfo,
   SwipeAction,
   UserPreferences,
   UserProfile,
@@ -261,5 +263,21 @@ export const dataService = {
     return isFirebaseConfigured
       ? firebaseService.toggleUserSuspension(uid)
       : devDataService.toggleUserSuspension(uid);
+  },
+
+  async activateProSubscription(
+    uid: string,
+    subscription: SubscriptionInfo,
+    payment: PaymentRecord
+  ): Promise<UserProfile> {
+    return isFirebaseConfigured
+      ? firebaseService.activateProSubscription(uid, subscription, payment)
+      : devDataService.activateProSubscription(uid, subscription, payment);
+  },
+
+  async getUserPayments(uid: string): Promise<PaymentRecord[]> {
+    return isFirebaseConfigured
+      ? firebaseService.getUserPayments(uid)
+      : devDataService.getUserPayments(uid);
   },
 };

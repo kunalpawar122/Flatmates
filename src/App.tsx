@@ -12,6 +12,7 @@ import { ChatsPage } from './pages/ChatsPage';
 import { SafetyPage } from './pages/SafetyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { PricingPage } from './pages/PricingPage';
 
 export function App() {
   return (
@@ -81,6 +82,15 @@ export function App() {
               element={
                 <ProtectedRoute requireOnboarding={false}>
                   <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/pricing"
+              element={
+                <ProtectedRoute requireOnboarding={false}>
+                  <PricingPage />
                 </ProtectedRoute>
               }
             />

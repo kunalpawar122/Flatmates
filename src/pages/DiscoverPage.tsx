@@ -18,12 +18,14 @@ import { AppLayout } from '../layouts/AppLayout';
 import { VerificationBadge } from '../components/ui/VerificationBadge';
 import { FlatmateDetailModal } from '../components/FlatmateDetailModal';
 import { MatchCelebrationModal } from '../components/MatchCelebrationModal';
+import { UpgradeModal } from '../components/UpgradeModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { dataService } from '../services/dataService';
 import { calculateMatchAnalysis } from '../services/matchingService';
 import { formatBudgetRange } from '../utils/formatters';
 import { getLifestyleBadges } from '../utils/labels';
+import { hasActiveProSubscription } from '../utils/subscription';
 import type {
   CleaningHabit,
   DiscoveryFilters,
@@ -55,6 +57,7 @@ export function DiscoverPage() {
   const [includeHardExcluded, setIncludeHardExcluded] = useState(false);
 
   const [selectedItem, setSelectedItem] = useState<ScoredCandidate | null>(null);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [celebration, setCelebration] = useState<{
     match: MatchRecord;
     otherUser: UserProfile;
@@ -158,6 +161,10 @@ export function DiscoverPage() {
 
   const handleSwipe = async (target: FlatmateCandidate, action: 'like' | 'pass') => {
     if (!user) return;
+    if (action === 'like' && !hasActiveProSubscription(user)) {
+      setUpgradeModalOpen(true);
+      return;
+    }
     const optimisticSwipe: SwipeAction = {
       id: `tmp_${target.user.id}`,
       senderId: user.id,
@@ -792,6 +799,12 @@ export function DiscoverPage() {
         matchedUser={celebration?.otherUser || null}
         match={celebration?.match || null}
         onClose={() => setCelebration(null)}
+      />
+
+      <UpgradeModal
+        open={upgradeModalOpen}
+        reason="Sending Likes & creating Mutual Matches requires ROOMMATE Pro (₹200 / 30 days)."
+        onClose={() => setUpgradeModalOpen(false)}
       />
     </AppLayout>
   );

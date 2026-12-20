@@ -12,6 +12,7 @@ import { VerificationBadge } from '../components/ui/VerificationBadge';
 import { useToast } from '../context/ToastContext';
 import { dataService } from '../services/dataService';
 import { formatRelativeTime } from '../utils/formatters';
+import { hasActiveProSubscription, PRO_PLAN_PRICE_INR } from '../utils/subscription';
 import type { ReportRecord, UserProfile, VerificationRequest } from '../types';
 
 interface AdminSnapshot {
@@ -90,20 +91,34 @@ export function AdminDashboardPage() {
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[
             { label: 'Total Users', val: snapshot?.totalUsers ?? '—' },
             { label: 'Active Profiles', val: snapshot?.activeProfiles ?? '—' },
             { label: 'Total Matches', val: snapshot?.totalMatches ?? '—' },
             {
-              label: 'Pending Verifications',
-              val: snapshot?.pendingVerifications ?? '—',
-              accent: 'text-[#9C4221]',
+              label: 'Pro Subscribers',
+              val: snapshot
+                ? snapshot.users.filter((u) => u.role !== 'admin' && hasActiveProSubscription(u)).length
+                : '—',
+              accent: 'text-emerald-700',
             },
             {
-              label: 'Pending Reports',
-              val: snapshot?.pendingReports ?? '—',
+              label: 'Est. MRR (₹200)',
+              val: snapshot
+                ? `₹${
+                    snapshot.users.filter((u) => u.role !== 'admin' && hasActiveProSubscription(u))
+                      .length * PRO_PLAN_PRICE_INR
+                  }`
+                : '—',
               accent: 'text-[#B8325D]',
+            },
+            {
+              label: 'Pending Verifications / Reports',
+              val: snapshot
+                ? `${snapshot.pendingVerifications} / ${snapshot.pendingReports}`
+                : '—',
+              accent: 'text-[#9C4221]',
             },
           ].map((k) => (
             <div

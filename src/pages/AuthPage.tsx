@@ -5,20 +5,36 @@ import {
   ArrowLeft,
   ArrowRight,
   Chrome,
-  Database,
-  KeyRound,
   Lock,
   Mail,
-  Shield,
   User,
 } from 'lucide-react';
 import { BrandLogo } from '../components/ui/BrandLogo';
-import { DevModeBanner } from '../components/DevModeBanner';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { dataService } from '../services/dataService';
 
 type AuthMode = 'login' | 'signup' | 'forgot';
+
+function formatAuthError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : 'Authentication failed.';
+  if (msg.includes('auth/unauthorized-domain')) {
+    return 'This website domain is not yet authorized in Firebase Console (Authentication → Settings → Authorized domains).';
+  }
+  if (msg.includes('auth/popup-closed-by-user')) {
+    return 'Google sign-in popup was closed before completing.';
+  }
+  if (msg.includes('auth/popup-blocked')) {
+    return 'Browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
+  }
+  if (msg.includes('auth/email-already-in-use')) {
+    return 'An account with this email already exists. Try logging in instead.';
+  }
+  if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
+    return 'Incorrect email or password.';
+  }
+  return msg;
+}
 
 export function AuthPage() {
   const [searchParams] = useSearchParams();
@@ -32,8 +48,7 @@ export function AuthPage() {
   const [error, setError] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
-  const { user, isDevMode, signIn, signUp, signInWithGoogle, signInWithDevQuickAccount } =
-    useAuth();
+  const { user, signIn, signUp, signInWithGoogle } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -61,9 +76,7 @@ export function AuthPage() {
         setResetSent(true);
         showToast(
           'Password reset sent',
-          isDevMode
-            ? 'Development Mode: Reset flow simulated cleanly for existing account.'
-            : 'Check your inbox for a password reset link.',
+          'Check your inbox for a password reset link.',
           'success'
         );
       } else if (mode === 'signup') {
@@ -78,7 +91,7 @@ export function AuthPage() {
         showToast(`Welcome back, ${loggedIn.name.split(' ')[0]}!`, undefined, 'success');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(formatAuthError(err));
     } finally {
       setSubmitting(false);
     }
@@ -91,20 +104,7 @@ export function AuthPage() {
       await signInWithGoogle();
       showToast('Signed in with Google', undefined, 'success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google authentication failed.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleQuickDev = async (devEmail: string) => {
-    setError('');
-    setSubmitting(true);
-    try {
-      const profile = await signInWithDevQuickAccount(devEmail);
-      showToast('Signed in (Dev Mode)', `Active session: ${profile.name}`, 'info');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Dev login failed.');
+      setError(formatAuthError(err));
     } finally {
       setSubmitting(false);
     }
@@ -112,8 +112,6 @@ export function AuthPage() {
 
   return (
     <div className="min-h-screen bg-[#FFF4DE] text-[#1F1718] flex flex-col">
-      <DevModeBanner />
-
       <div className="flex-1 flex flex-col justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center justify-between">
@@ -172,7 +170,7 @@ export function AuthPage() {
               {mode === 'forgot' && 'Reset your password'}
             </h1>
             <p className="mt-1.5 text-sm text-[#6E5A5C]">
-              {mode === 'login' && 'Sign in to check your compatibility matches and messages.'}
+              {mode === 'login' && 'Sign in with Google or your email to view matches & chats.'}
               {mode === 'signup' && 'Find compatible flatmates based on how you actually live.'}
               {mode === 'forgot' && 'Enter your account email and we will send reset instructions.'}
             </p>
@@ -185,11 +183,34 @@ export function AuthPage() {
 
             {resetSent && mode === 'forgot' && (
               <div className="mt-4 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-                Reset request processed for <strong>{email}</strong>.
+                Reset email sent to <strong>{email}</strong>. Check your inbox.
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {/* Primary Google Auth Option */}
+            {mode !== 'forgot' && (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={handleGoogle}
+                  disabled={submitting}
+                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-[#EFA8B8] bg-[#FFCED8] py-3 text-sm font-bold text-[#1F1718] hover:bg-[#ffbfcd] transition disabled:opacity-60 shadow-sm"
+                >
+                  <Chrome className="h-4.5 w-4.5 text-[#B8325D]" />
+                  Continue with Google
+                </button>
+
+                <div className="my-5 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-[#EBD0C8]" />
+                  <span className="text-[11px] uppercase tracking-wider text-[#6E5A5C]">
+                    or with email
+                  </span>
+                  <div className="h-px flex-1 bg-[#EBD0C8]" />
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className={mode === 'forgot' ? 'mt-6 space-y-4' : 'space-y-4'}>
               {mode === 'signup' && (
                 <div>
                   <label className="block text-xs font-medium text-[#6E5A5C] mb-1.5">
@@ -267,9 +288,9 @@ export function AuthPage() {
                 {submitting
                   ? 'Please wait...'
                   : mode === 'login'
-                    ? 'Log in'
+                    ? 'Log in with Email'
                     : mode === 'signup'
-                      ? 'Create Account'
+                      ? 'Create Account with Email'
                       : 'Send Reset Link'}
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -284,74 +305,6 @@ export function AuthPage() {
                 </button>
               )}
             </form>
-
-            {mode !== 'forgot' && (
-              <>
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-[#EBD0C8]" />
-                  <span className="text-[11px] uppercase tracking-wider text-[#6E5A5C]">or</span>
-                  <div className="h-px flex-1 bg-[#EBD0C8]" />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleGoogle}
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-[#EBD0C8] bg-[#FFF4DE] py-3 text-sm font-semibold text-[#1F1718] hover:bg-[#FFE8C4] transition disabled:opacity-60"
-                >
-                  <Chrome className="h-4 w-4 text-[#B8325D]" />
-                  Continue with Google
-                </button>
-              </>
-            )}
-
-            {/* Clearly Labelled Development Mode Quick Switcher */}
-            {isDevMode && (
-              <div className="mt-6 rounded-2xl border border-[#EBD0C8] bg-[#FFE8C4]/55 p-4">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#1F1718]">
-                  <Database className="h-3.5 w-3.5 text-[#B8325D]" />
-                  Development Mode Test Accounts
-                </div>
-                <p className="mt-1 text-[11px] text-[#6E5A5C]">
-                  Firebase is not configured yet. Sign up above or jump into a local test account:
-                </p>
-                <div className="mt-3 grid grid-cols-1 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDev('alex@roommate.app')}
-                    className="flex items-center justify-between rounded-xl border border-[#EBD0C8] bg-[#FFFBF2] px-3 py-2 text-left text-xs hover:bg-[#FFDDDD]/60 transition"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#1F1718]">Alex Verma (User)</p>
-                      <p className="text-[11px] text-[#6E5A5C]">Koramangala • Matches & Chat ready</p>
-                    </div>
-                    <KeyRound className="h-3.5 w-3.5 text-[#B8325D]" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDev('aarav@example.dev')}
-                    className="flex items-center justify-between rounded-xl border border-[#EBD0C8] bg-[#FFFBF2] px-3 py-2 text-left text-xs hover:bg-[#FFDDDD]/60 transition"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#1F1718]">Aarav Mehta (2nd User)</p>
-                      <p className="text-[11px] text-[#6E5A5C]">Test mutual matching in another tab</p>
-                    </div>
-                    <KeyRound className="h-3.5 w-3.5 text-[#B8325D]" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDev('admin@roommate.app')}
-                    className="flex items-center justify-between rounded-xl border border-[#EFA8B8] bg-[#FFCED8]/60 px-3 py-2 text-left text-xs hover:bg-[#FFCED8] transition"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#1F1718]">Riya Nair (Admin)</p>
-                      <p className="text-[11px] text-[#6E5A5C]">Review verifications & reports</p>
-                    </div>
-                    <Shield className="h-3.5 w-3.5 text-[#B8325D]" />
-                  </button>
-                </div>
-              </div>
-            )}
           </motion.div>
         </div>
       </div>

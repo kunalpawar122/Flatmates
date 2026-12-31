@@ -23,7 +23,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { ADMIN_EMAILS, auth, db, storage } from './firebaseConfig';
+import { auth, db, storage } from './firebaseConfig';
 import { calculateMatchAnalysis } from './matchingService';
 import { generateAvatarDataUri } from '../utils/avatar';
 import type {
@@ -81,14 +81,14 @@ export const firebaseService = {
     const normEmail = email.trim().toLowerCase();
     const cred = await createUserWithEmailAndPassword(fbAuth, normEmail, password);
     await updateProfile(cred.user, { displayName: name.trim() });
-    await sendEmailVerification(cred.user);
+    sendEmailVerification(cred.user).catch(() => {});
 
     const nowIso = new Date().toISOString();
     const profile: UserProfile = {
       id: cred.user.uid,
       email: normEmail,
       emailVerified: cred.user.emailVerified,
-      role: ADMIN_EMAILS.includes(normEmail) ? 'admin' : 'user',
+      role: 'user',
       name: name.trim(),
       profileImage: cred.user.photoURL || generateAvatarDataUri(name.trim()),
       age: 23,
@@ -156,7 +156,7 @@ export const firebaseService = {
       id: cred.user.uid,
       email,
       emailVerified: cred.user.emailVerified,
-      role: ADMIN_EMAILS.includes(email) ? 'admin' : 'user',
+      role: 'user',
       name,
       profileImage: cred.user.photoURL || generateAvatarDataUri(name),
       age: 23,

@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../services/firebaseConfig';
 import { dataService } from '../services/dataService';
 import { getDevCurrentUid, subscribeDevDb } from '../services/devDataService';
+import { generateAvatarDataUri } from '../utils/avatar';
 import type { UserPreferences, UserProfile } from '../types';
 
 interface AuthContextValue {
@@ -25,7 +26,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [preferences, setPreferences] = useState<UserPreferences | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadForUid = useCallback(async (uid: string | null) => {
+  const loadForUid = useCallback(async (uid: string | null, fbUser?: FirebaseUser | null) => {
     if (!uid) {
       setUser(null);
       setPreferences(null);
@@ -33,10 +34,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const [profile, prefs] = await Promise.all([
+      let [profile, prefs] = await Promise.all([
         dataService.getUserProfile(uid),
         dataService.getUserPreferences(uid),
       ]);
+
+      // Ensure authenticated Firebase users always have a Firestore profile document
+      if (!profile && fbUser && isFirebaseConfigured) {
+        const nowIso = new Date().toISOString();
+        const displayName = fbUser.displayName || fbUser.email?.split('@')[0] || 'ROOMMATE User';
+        profile = await dataService.saveUserProfile(uid, {
+          id: uid,
+          email: (fbUser.email || '').toLowerCase(),
+          emailVerified: fbUser.emailVerified,
+          role: 'user',
+          name: displayName,
+          profileImage: fbUser.photoURL || generateAvatarDataUri(displayName),
+          age: 23,
+          gender: 'Prefer not to say',
+          occupation: '',
+          organization: '',
+          bio: '',
+          onboardingComplete: false,
+          isActive: true,
+          verificationStatus: 'unverified',
+          privacySettings: {
+            showOnlineStatus: true,
+            showExactBudget: true,
+            discoverable: true,
+          },
+          onlineAt: nowIso,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+
       setUser(profile);
       setPreferences(prefs);
     } finally {
@@ -46,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUserData = useCallback(async () => {
     if (isFirebaseConfigured && auth?.currentUser) {
-      await loadForUid(auth.currentUser.uid);
+      await loadForUid(auth.currentUser.uid, auth.currentUser);
     } else if (!isFirebaseConfigured) {
       await loadForUid(getDevCurrentUid());
     }
@@ -55,12 +87,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isFirebaseConfigured && auth) {
       const unsub = onAuthStateChanged(auth, (fbUser) => {
-        loadForUid(fbUser ? fbUser.uid : null);
+        loadForUid(fbUser ? fbUser.uid : null, fbUser);
       });
       return unsub;
     }
 
-    // Development Mode session & cross-tab sync
     loadForUid(getDevCurrentUid());
     const unsub = subscribeDevDb(() => {
       loadForUid(getDevCurrentUid());
